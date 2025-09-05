@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  bluetag-loans:
+    build: .
+    ports:
+      - "3000:3000"  # Main application port
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=./bluetag_loans.db
+      - NEXT_PUBLIC_APP_URL=https://bluetagloans.co.za
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+    volumes:
+      - ./bluetag_loans.db:/app/bluetag_loans.db
+      - ./drizzle:/app/drizzle
+      - ./logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - bluetag-network
+
+networks:
+  bluetag-network:
+    driver: bridge
+
+volumes:
+  db_data:
+  logs:

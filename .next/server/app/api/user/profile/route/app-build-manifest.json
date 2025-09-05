@@ -1,0 +1,11 @@
+{
+  "pages": {
+    "/api/user/profile/route": [
+      "static/chunks/aaea1e64ef7e0faa.js",
+      "static/chunks/28cbc81e4599ebbb.js",
+      "static/chunks/63dba52cde864d84.js",
+      "static/chunks/2defd3f1e0a39e80.js",
+      "static/chunks/turbopack-b75999889009d7ea.js"
+    ]
+  }
+}

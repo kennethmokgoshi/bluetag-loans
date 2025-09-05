@@ -1,0 +1,136 @@
+# BlueTag Loans Caddy Configuration
+# Replace your existing Caddyfile with this configuration
+
+bluetagloans.co.za, www.bluetagloans.co.za {
+    # Reverse proxy to BlueTag Loans application
+    reverse_proxy localhost:3000
+    
+    # Security headers
+    header {
+        # Prevent clickjacking
+        X-Frame-Options DENY
+        
+        # Prevent MIME type sniffing
+        X-Content-Type-Options nosniff
+        
+        # XSS protection
+        X-XSS-Protection "1; mode=block"
+        
+        # HSTS (HTTP Strict Transport Security)
+        Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+        
+        # Content Security Policy (basic)
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:;"
+        
+        # Referrer Policy
+        Referrer-Policy "strict-origin-when-cross-origin"
+        
+        # Remove server information
+        -Server
+    }
+    
+    # Gzip compression
+    encode {
+        gzip
+        minimum_length 1024
+        match {
+            header Content-Type text/*
+            header Content-Type application/json*
+            header Content-Type application/javascript*
+            header Content-Type application/xml*
+            header Content-Type application/rss+xml*
+            header Content-Type application/atom+xml*
+            header Content-Type image/svg+xml*
+        }
+    }
+    
+    # Rate limiting for API endpoints
+    @api {
+        path /api/*
+        not path /api/health
+    }
+    rate_limit @api {
+        zone api
+        key {remote_host}
+        events 100
+        window 1m
+    }
+    
+    # Stricter rate limiting for authentication endpoints
+    @auth {
+        path /api/auth/*
+    }
+    rate_limit @auth {
+        zone auth
+        key {remote_host}
+        events 10
+        window 1m
+    }
+    
+    # Very strict rate limiting for login
+    @login {
+        path /api/auth/login
+    }
+    rate_limit @login {
+        zone login
+        key {remote_host}
+        events 5
+        window 5m
+    }
+    
+    # Static file caching for Next.js assets
+    @static {
+        path /_next/static/*
+        path /favicon.ico
+        path /robots.txt
+        path /sitemap.xml
+    }
+    header @static {
+        Cache-Control "public, max-age=31536000, immutable"
+    }
+    
+    # Image caching
+    @images {
+        path *.jpg *.jpeg *.png *.gif *.webp *.svg *.ico
+    }
+    header @images {
+        Cache-Control "public, max-age=86400"
+    }
+    
+    # API response caching (for non-sensitive endpoints)
+    @api_cache {
+        path /api/health
+        path /api/settings/public
+    }
+    header @api_cache {
+        Cache-Control "public, max-age=300"
+    }
+    
+    # Logging
+    log {
+        output file /var/log/caddy/bluetagloans.log {
+            roll_size 100mb
+            roll_keep 5
+            roll_keep_for 720h
+        }
+        format json
+        level INFO
+    }
+    
+    # Error handling
+    handle_errors {
+        @5xx expression {http.error.status_code} >= 500
+        respond @5xx "Service temporarily unavailable" 503
+        
+        @4xx expression {http.error.status_code} >= 400
+        respond @4xx "Page not found" 404
+    }
+}
+
+# Health check endpoint (internal)
+:8080 {
+    respond /health "OK" 200
+    
+    # Metrics endpoint for monitoring
+    respond /metrics "# BlueTag Loans Metrics\napp_status 1\n" 200
+}
